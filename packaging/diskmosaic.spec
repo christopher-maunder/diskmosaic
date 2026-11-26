@@ -1,0 +1,52 @@
+# PyInstaller spec for DiskMosaic. Build with packaging/build.sh (or: pyinstaller packaging/diskmosaic.spec).
+import os
+import re
+import sys
+
+ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
+VERSION = re.search(r'__version__ = "([^"]+)"',
+                    open(os.path.join(ROOT, "diskmosaic", "__init__.py")).read()).group(1)
+ICON_PNG = os.path.join(ROOT, "packaging", "build", "icon.png")
+
+# Qt pieces DiskMosaic doesn't use; leaving them out keeps the download small.
+EXCLUDES = ["PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.QtQml",
+            "PySide6.QtQuick", "PySide6.QtMultimedia", "PySide6.Qt3DCore", "PySide6.QtCharts",
+            "PySide6.QtDataVisualization", "PySide6.QtPdf", "PySide6.QtNetwork", "tkinter"]
+
+a = Analysis(
+    [os.path.join(ROOT, "run_diskmosaic.py")],
+    pathex=[ROOT],
+    excludes=EXCLUDES,
+    noarchive=False,
+)
+# Qt Quick/QML, PDF and the virtual keyboard come in through optional plugins only.
+_DROP = ("Qt6Quick", "Qt6Qml", "Qt6Pdf", "Qt6VirtualKeyboard", "libqpdf", "qtvirtualkeyboard",
+         "QtQuick", "QtQml", "QtPdf", "QtVirtualKeyboard")
+a.binaries = [b for b in a.binaries if not any(k in os.path.basename(b[0]) for k in _DROP)]
+a.datas = [d for d in a.datas if "/qml/" not in d[0].replace(os.sep, "/")]
+
+pyz = PYZ(a.pure)
+exe = EXE(
+    pyz, a.scripts, [],
+    exclude_binaries=True,
+    name="DiskMosaic",
+    console=False,          # GUI app (command-line options still work from a terminal)
+    icon=ICON_PNG if sys.platform == "darwin" and os.path.exists(ICON_PNG) else None,
+)
+coll = COLLECT(exe, a.binaries, a.datas, name="DiskMosaic")
+
+if sys.platform == "darwin":
+    app = BUNDLE(
+        coll,
+        name="DiskMosaic.app",
+        icon=ICON_PNG if os.path.exists(ICON_PNG) else None,
+        bundle_identifier="app.diskmosaic.DiskMosaic",
+        version=VERSION,
+        info_plist={
+            "CFBundleShortVersionString": VERSION,
+            "CFBundleVersion": VERSION,
+            "NSHighResolutionCapable": True,
+            "LSMinimumSystemVersion": "11.0",
+            "NSHumanReadableCopyright": "DiskMosaic",
+        },
+    )
