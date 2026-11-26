@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=DiskMosaic
+Comment=See what's using your disk space
+Exec=DiskMosaic %f
+Icon=diskmosaic
+Terminal=false
+Categories=Utility;System;Filesystem;

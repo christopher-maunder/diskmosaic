@@ -1,0 +1,141 @@
+# DiskMosaic
+
+See what's filling your disk, on **macOS and Linux**. DiskMosaic scans a folder and shows it three ways at once:
+
+- **Folder tree**: every folder and file, sortable by size, share of its parent, item count, file count or last change.
+- **File types**: each extension with its color, total size, share and file count.
+- **Tile map**: every file drawn as a tile sized by how much space it takes, colored by file type and grouped by folder.
+
+Clicking anything in one view selects it in the others. Picking a file type outlines all its tiles in the map.
+
+![DiskMosaic window](docs/screenshot.png)
+
+## Features
+
+- Fast background scan with live progress and a Stop button.
+- Stays on one filesystem by default, never follows symlinks, and counts hard-linked files once.
+- On Linux it skips `/proc`, `/sys`, `/dev` and `/run`. On macOS it treats the system and data volumes as one disk, so scanning `/` doesn't count `/Users` twice.
+- Optional "space used on disk" mode instead of file length (Scan Options menu).
+- Double-click a folder (in the tree or the map) to zoom the map into it. **Up** and **Whole scan** step back out.
+- Right-click any item: Open, Reveal in Finder / File Manager, Copy Path, Move to Trash, Delete Permanently.
+- Deleting always asks first, with the item's size and path, and Cancel is the default button. Move to Trash is recoverable; Delete Permanently says it can't be undone. DiskMosaic refuses to delete the scanned folder itself or system folders such as `/`, your home folder, `/usr` or `/Applications`.
+- Free space on the disk is shown in the status bar.
+- Command line extras: a text summary and a headless PNG of the map.
+
+## Run it
+
+The easiest way is a ready-made build for macOS or Linux (see Installing a build below). To run from source instead, you need Python 3.9 or newer. Everything else comes from `pip`.
+
+### macOS
+
+```
+cd disk-usage-app
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python -m diskmosaic ~
+```
+
+To scan protected places (Mail, Photos library, other users' folders), give your Terminal app **Full Disk Access** in System Settings ▸ Privacy & Security, then start DiskMosaic from that Terminal. Without it, those folders show with a warning icon and count as 0 bytes.
+
+### Linux
+
+```
+cd disk-usage-app
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python -m diskmosaic ~
+```
+
+Qt needs a few system libraries. On Debian or Ubuntu, if the window doesn't open:
+
+```
+sudo apt install libxcb-cursor0 libegl1 libxkbcommon-x11-0
+```
+
+On Fedora: `sudo dnf install xcb-util-cursor`. Reveal in File Manager works with Nautilus, Dolphin, Nemo, Caja and other file managers that support the freedesktop `FileManager1` interface; otherwise it opens the containing folder.
+
+### Without a folder
+
+`python -m diskmosaic` with no folder opens a folder picker. You can also install it as a command with `pip install .` and run `diskmosaic`.
+
+## Command line
+
+```
+python -m diskmosaic --summary /usr                         # biggest items and file types
+python -m diskmosaic --render map.png --size 1600x1000 ~    # save the tile map as a picture
+python -m diskmosaic --summary --allocated --top 20 /       # count blocks on disk, show 20 rows
+```
+
+Here is `/usr` from a Linux machine rendered with `--render`:
+
+![Tile map of /usr](docs/treemap-usr.png)
+
+## Keyboard
+
+| Action | macOS | Linux |
+| --- | --- | --- |
+| Scan folder | ⌘O | Ctrl+O |
+| Rescan | ⇧⌘R / F5 | Ctrl+Shift+R / F5 |
+| Stop scan | Esc | Esc |
+| Zoom into / out of folder | ⌘+ / ⌘− | Ctrl++ / Ctrl+− |
+| Reveal in Finder / File Manager | ⌘R | Ctrl+R |
+| Move to Trash | ⌘⌫ | Delete |
+| Delete permanently | ⇧⌦ | Shift+Delete |
+
+## Tests
+
+```
+python -m unittest discover -s tests
+```
+
+The tests cover the scanner (totals, hard links, symlinks, unreadable folders), removing items from the tree, file-type stats, and the treemap layout and hit-testing.
+
+## Building the apps
+
+`packaging/build.sh` makes a standalone app for the machine it runs on, with Python and Qt bundled, so the people you give it to don't need Python:
+
+- **macOS:** `dist/DiskMosaic-<version>-macos-<arch>.dmg` with `DiskMosaic.app` inside (arm64 on Apple silicon, x86_64 on Intel).
+- **Linux:** `dist/DiskMosaic-<version>-linux-<arch>.tar.gz` with the app, a menu entry and `install-linux.sh`.
+
+```
+python3 -m venv .venv && source .venv/bin/activate
+bash packaging/build.sh
+```
+
+### Automatic builds on GitHub
+
+`.github/workflows/build.yml` runs the tests on every push and pull request, and builds the macOS (Apple silicon and Intel) and Linux apps on every push to `main`. You can download those from the run's Artifacts. To publish a release with all three attached:
+
+```
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The tag should match `__version__` in `diskmosaic/__init__.py`.
+
+### Installing a build
+
+**macOS:** open the `.dmg` and drag DiskMosaic to Applications. The app isn't signed with an Apple Developer ID, so the first time macOS will refuse to open it. Go to System Settings ▸ Privacy & Security and click **Open Anyway**, or run `xattr -dr com.apple.quarantine /Applications/DiskMosaic.app`. To scan protected folders, add DiskMosaic under **Full Disk Access** in the same settings page.
+
+**Linux:** unpack the archive and run the installer, which puts DiskMosaic in your home folder (no sudo) and adds it to the app menu:
+
+```
+tar xzf DiskMosaic-0.1.0-linux-x86_64.tar.gz
+cd DiskMosaic-0.1.0-linux-x86_64
+./install-linux.sh
+```
+
+Or run it in place with `./DiskMosaic/DiskMosaic`. The Linux build is made on Ubuntu 22.04 and should run on any distribution from about 2022 onward. On a minimal system you may need `libxcb-cursor0` (Debian/Ubuntu) or `xcb-util-cursor` (Fedora).
+
+## How it's built
+
+- `diskmosaic/scanner.py`: the folder scan and size totals (plain Python).
+- `diskmosaic/treemap.py`: the squarified treemap layout and fast hit-testing (plain Python).
+- `diskmosaic/filetypes.py`: per-extension totals and the color palette.
+- `diskmosaic/render.py`: paints the tile map with Qt.
+- `diskmosaic/actions.py`: open, reveal, trash and delete for macOS and Linux.
+- `diskmosaic/app.py`: the window.
+- `packaging/`: the build script, PyInstaller spec, icon and Linux installer.
+- `.github/workflows/build.yml`: tests, builds and releases on GitHub.

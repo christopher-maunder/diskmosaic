@@ -1,0 +1,102 @@
+name: Build
+
+# Tests on every push and pull request. Builds the macOS and Linux apps on every
+# push to main (downloadable from the run's "Artifacts"), and when a version tag
+# like v0.1.0 is pushed, attaches them to a GitHub release for that tag.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Qt's system libraries
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - name: Render a treemap without a window
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m diskmosaic --render treemap.png --summary /usr
+
+  build:
+    needs: test
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15          # Apple silicon (arm64)
+          - os: macos-15-intel    # Intel Macs (x86_64)
+          - os: ubuntu-22.04      # older glibc, so the Linux build runs on more distros
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Qt's system libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 \
+            libdbus-1-3 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 \
+            libxcb-render-util0 libxcb-image0
+      - name: Build
+        run: bash packaging/build.sh
+        env:
+          PYTHON: python
+      - name: Smoke test the built app
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            BIN=dist/DiskMosaic.app/Contents/MacOS/DiskMosaic
+          else
+            BIN=dist/DiskMosaic/DiskMosaic
+          fi
+          "$BIN" --version
+          "$BIN" --summary --top 3 .
+          "$BIN" --render smoke.png .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DiskMosaic-${{ matrix.os }}
+          path: |
+            dist/*.dmg
+            dist/*.tar.gz
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -la artifacts
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" artifacts/* --title "DiskMosaic $TAG" --generate-notes \
+              --repo "$GITHUB_REPOSITORY"
+          fi
