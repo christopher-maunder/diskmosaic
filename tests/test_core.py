@@ -33,19 +33,25 @@ class ScannerTests(unittest.TestCase):
         # Hard link counted once; symlinked folder not followed.
         self.assertEqual(root.size, 50_000 + 1_000 + 20_000 + 500 + 100
                          + os.lstat(os.path.join(self.tmp.name, "link_to_a")).st_size)
-        names = [c.name for c in root.children]
-        self.assertEqual(names[0], "a")           # biggest first
-        a = root.children[0]
+        sizes = [c.size for c in root.children]
+        self.assertEqual(sizes, sorted(sizes, reverse=True))   # biggest first
+        a = next(c for c in root.children if c.name == "a")
+        b = next(c for c in root.children if c.name == "b")
         self.assertEqual(a.files, 2)
+        # The hard-linked file is counted under whichever name was scanned first.
+        big = next(c for c in a.children if c.name == "big.mp4")
+        hard = next(c for c in b.children if c.name == "hardlink.mp4")
+        self.assertEqual(sorted([big.size, hard.size]), [0, 50_000])
         link = next(c for c in root.children if c.name == "link_to_a")
         self.assertFalse(link.is_dir)
 
     def test_remove_node_updates_parents(self):
         root = scan(self.tmp.name)
         a = next(c for c in root.children if c.name == "a")
-        before = root.size
+        before, removed = root.size, a.size
         remove_node(a)
-        self.assertEqual(root.size, before - 51_000)
+        self.assertEqual(root.size, before - removed)
+        self.assertEqual(root.files, 5)
         self.assertNotIn(a, root.children)
 
     def test_extensions(self):
