@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Builds a standalone DiskMosaic for the machine it runs on:
+#   macOS -> dist/DiskMosaic-<version>-macos-<arch>.dmg (contains DiskMosaic.app)
+#   Linux -> dist/DiskMosaic-<version>-linux-<arch>.tar.gz
+# Run from anywhere, inside a virtualenv that has the requirements installed.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+PY="${PYTHON:-python3}"
+VERSION="$("$PY" -c 'import re;print(re.search(r"__version__ = \"([^\"]+)\"",open("diskmosaic/__init__.py").read()).group(1))')"
+ARCH="$(uname -m)"
+
+"$PY" -m pip install -q -r requirements.txt "pyinstaller>=6" pillow
+mkdir -p packaging/build
+"$PY" packaging/make_icon.py packaging/build/icon.png
+rm -rf build dist/DiskMosaic dist/DiskMosaic.app
+"$PY" -m PyInstaller --noconfirm --clean --workpath build --distpath dist packaging/diskmosaic.spec
+
+case "$(uname -s)" in
+  Darwin)
+    OUT="dist/DiskMosaic-$VERSION-macos-$ARCH.dmg"
+    rm -f "$OUT"
+    STAGE="$(mktemp -d)"
+    cp -R dist/DiskMosaic.app "$STAGE/"
+    ln -s /Applications "$STAGE/Applications"
+    hdiutil create -volname "DiskMosaic $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$OUT"
+    rm -rf "$STAGE"
+    ;;
+  Linux)
+    NAME="DiskMosaic-$VERSION-linux-$ARCH"
+    STAGE="$(mktemp -d)/$NAME"
+    mkdir -p "$STAGE"
+    cp -R dist/DiskMosaic "$STAGE/DiskMosaic"
+    cp packaging/diskmosaic.desktop packaging/install-linux.sh "$STAGE/"
+    chmod +x "$STAGE/install-linux.sh"
+    "$PY" -c "
+import os; os.environ['QT_QPA_PLATFORM']='offscreen'
+from PySide6.QtGui import QGuiApplication, QImage; from PySide6.QtCore import Qt
+app=QGuiApplication([]); QImage('packaging/build/icon.png').scaled(256,256,Qt.KeepAspectRatio,Qt.SmoothTransformation).save('$STAGE/diskmosaic.png')"
+    OUT="dist/$NAME.tar.gz"
+    tar -C "$(dirname "$STAGE")" -czf "$OUT" "$NAME"
+    rm -rf "$(dirname "$STAGE")"
+    ;;
+  *) echo "Unsupported OS: $(uname -s)"; exit 1 ;;
+esac
+echo "Built $OUT"
