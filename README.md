@@ -29,7 +29,7 @@ The easiest way is a ready-made build for macOS or Linux (see Installing a build
 ### macOS
 
 ```
-cd disk-usage-app
+cd diskmosaic
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -41,7 +41,7 @@ To scan protected places (Mail, Photos library, other users' folders), give your
 ### Linux
 
 ```
-cd disk-usage-app
+cd diskmosaic
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
