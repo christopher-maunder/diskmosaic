@@ -6,3 +6,4 @@ dist/
 *.spec
 !packaging/diskmosaic.spec
 packaging/build/
+*.egg-info/

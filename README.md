@@ -23,6 +23,20 @@ Clicking anything in one view selects it in the others. Picking a file type outl
 - Free space on the disk is shown in the status bar.
 - Command line extras: a text summary and a headless PNG of the map.
 
+## Full Disk Access (macOS)
+
+macOS protects many places in your home folder: Desktop, Documents, Downloads, iCloud Drive, each cloud storage provider, Mail, Messages, the Photos library and other apps' data. Without permission, macOS asks separately before an app opens each one, so scanning your home folder or the whole disk would mean prompt after prompt.
+
+**Full Disk Access** covers all of them at once. Only you can turn it on:
+
+1. When a scan would reach protected folders, DiskMosaic asks once and offers **Open Full Disk Access Settings**.
+2. Turn on DiskMosaic in the list. If it isn't there, drag it in from the Finder window DiskMosaic opens.
+3. Quit and reopen DiskMosaic when macOS offers to.
+
+Or choose **Scan Without Them**: DiskMosaic leaves those folders alone, so macOS doesn't prompt, and shows them as needing Full Disk Access. **Help ▸ Full Disk Access** brings the explanation back.
+
+Full Disk Access stays on when you update DiskMosaic, because every build is signed with the same certificate (see Signing below). Unsigned builds would look like a new app to macOS after each update.
+
 ## Run it
 
 The easiest way is a ready-made build for macOS or Linux (see Installing a build below). To run from source instead, you need Python 3.9 or newer. Everything else comes from `pip`.
@@ -37,7 +51,7 @@ pip install -r requirements.txt
 python -m diskmosaic ~
 ```
 
-To scan protected places (Mail, Photos library, other users' folders), give your Terminal app **Full Disk Access** in System Settings ▸ Privacy & Security, then start DiskMosaic from that Terminal. Without it, those folders show with a warning icon and count as 0 bytes.
+When run from source, DiskMosaic has the permissions of your Terminal app. To scan protected places, give Terminal **Full Disk Access** (see Full Disk Access below).
 
 ### Linux
 
@@ -105,6 +119,12 @@ python3 -m venv .venv && source .venv/bin/activate
 bash packaging/build.sh
 ```
 
+### Signing (macOS)
+
+macOS remembers permissions such as Full Disk Access per app identity. `packaging/build.sh` signs the app with a self-made certificate so every build has the same identity. The certificate was made once with `packaging/make_signing_cert.sh`, which keeps it in `~/.diskmosaic-signing` (back that folder up) and stores it as the GitHub secrets `MACOS_SIGNING_P12` and `MACOS_SIGNING_PASSWORD` for CI. CI fails a macOS build that isn't signed with it. Without the certificate, a local build is signed ad-hoc and prints a warning.
+
+A new certificate means granting Full Disk Access once more. Because it isn't an Apple Developer ID, other people's Macs still show the "Open Anyway" step the first time.
+
 ### Automatic builds on GitHub
 
 `.github/workflows/build.yml` runs the tests on every push and pull request, and builds the macOS (Apple silicon and Intel) and Linux apps on every push to `main`. You can download those from the run's Artifacts. Those builds keep the version number of the last release, so don't hand them out as a new version.
@@ -145,5 +165,6 @@ Or run it in place with `./DiskMosaic/DiskMosaic`. The Linux build is made on Ub
 - `diskmosaic/render.py`: paints the tile map with Qt.
 - `diskmosaic/actions.py`: open, reveal, trash and delete for macOS and Linux.
 - `diskmosaic/app.py`: the window.
-- `packaging/`: the build and release scripts, PyInstaller spec, icon and Linux installer.
+- `diskmosaic/macaccess.py`: the macOS Full Disk Access check and the list of protected folders.
+- `packaging/`: the build, signing and release scripts, PyInstaller spec, icon and Linux installer.
 - `.github/workflows/build.yml`: tests, builds and releases on GitHub.

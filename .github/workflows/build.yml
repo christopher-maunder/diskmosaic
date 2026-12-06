@@ -66,12 +66,20 @@ jobs:
         run: bash packaging/build.sh
         env:
           PYTHON: python
+          # Signs the macOS app with the self-made certificate, so every version
+          # keeps one identity and macOS keeps its permissions (Full Disk Access).
+          MACOS_SIGNING_P12: ${{ secrets.MACOS_SIGNING_P12 }}
+          MACOS_SIGNING_PASSWORD: ${{ secrets.MACOS_SIGNING_PASSWORD }}
       - name: Smoke test the built app
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
           if [ "$RUNNER_OS" = "macOS" ]; then
             BIN=dist/DiskMosaic.app/Contents/MacOS/DiskMosaic
+            # Must carry the certificate signature, not an ad-hoc one.
+            codesign --verify --deep --strict dist/DiskMosaic.app
+            codesign -dr- dist/DiskMosaic.app 2>&1 | grep -q "certificate leaf" \
+              || { echo "::error::The app isn't signed with the DiskMosaic certificate"; exit 1; }
           else
             BIN=dist/DiskMosaic/DiskMosaic
           fi

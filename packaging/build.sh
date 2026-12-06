@@ -18,6 +18,10 @@ rm -rf build dist/DiskMosaic dist/DiskMosaic.app
 
 case "$(uname -s)" in
   Darwin)
+    # The Qt pieces left out by the spec leave broken links behind, which fail
+    # Apple's signature checks.
+    find dist/DiskMosaic.app -type l ! -exec test -e {} \; -delete
+    bash packaging/sign_mac.sh dist/DiskMosaic.app
     OUT="dist/DiskMosaic-$VERSION-macos-$ARCH.dmg"
     rm -f "$OUT"
     STAGE="$(mktemp -d)"
