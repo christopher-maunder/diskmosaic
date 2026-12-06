@@ -184,6 +184,10 @@ Or run it in place with `./DiskMosaic/DiskMosaic`. The Linux build is made on Ub
 - `packaging/`: the build, signing, versioning and release scripts, PyInstaller spec, icon, Linux installer and the third-party license texts.
 - `.github/workflows/build.yml`: tests, builds and releases on GitHub.
 
+## Contributing
+
+Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how branches are named and how changes are released.
+
 ## License
 
 DiskMosaic is released under the [MIT License](LICENSE).
