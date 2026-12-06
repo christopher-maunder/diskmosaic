@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QFile
                                QTableView, QToolBar, QToolButton, QTreeView, QVBoxLayout,
                                QWidget)
 
-from . import __version__, actions, macaccess
+from . import actions, macaccess, version_label
 from .filetypes import ExtStat, color_map, extension_stats
 from .render import draw_highlights, paint_treemap
 from .scanner import (DEFAULT_LINUX_SKIP, Node, ScanCancelled, ScanOptions, human_size,
@@ -945,7 +945,7 @@ class MainWindow(QMainWindow):
 
     def about(self):
         QMessageBox.about(self, APP_NAME,
-                          f"<b>{APP_NAME}</b> {__version__}<br><br>"
+                          f"<b>{APP_NAME}</b> {version_label()}<br><br>"
                           "See what's filling your disk: a folder tree, a tile map of every "
                           "file colored by type, and a list of file types by size.<br><br>"
                           "Open source under the MIT License: "

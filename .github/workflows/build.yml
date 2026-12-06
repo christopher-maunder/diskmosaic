@@ -1,35 +1,89 @@
 name: Build
 
-# Tests on every push and pull request. Builds the macOS and Linux apps on every
-# push to main (downloadable from the run's "Artifacts"), and when a version tag
-# like v0.1.1 is pushed (by packaging/release.sh), checks it matches __version__
-# and attaches the apps to a GitHub release for that tag.
+# How changes and releases work (details in README "Making changes and releases"):
+# - Changes go on branches named fix/..., feature/... or major/... and reach main
+#   through pull requests. Pull requests run the tests and check the branch name.
+# - Pushes to main and to those branches build the macOS and Linux apps. Every
+#   run gets one build number, the UTC time it started (YYYYMMDD.HHMMSS), and the
+#   apps are downloadable from the run's "Artifacts".
+# - A release is started by hand: Actions > Build > Run workflow on main, with
+#   "release" ticked (or packaging/release.sh). It bumps the version by the biggest
+#   change merged since the last release (fix 0.0.1, feature 0.1.0, major 1.0.0),
+#   builds the apps and publishes them as a GitHub release tagged vX.Y.Z.
 on:
   push:
-    branches: [main]
-    tags: ["v*"]
+    branches: [main, "fix/**", "feature/**", "major/**"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish a release from main"
+        type: boolean
+        default: false
+      bump:
+        description: "Version bump (auto = from the branches merged since the last release)"
+        type: choice
+        options: [auto, fix, feature, major]
+        default: auto
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ inputs.release && 'release' || format('build-{0}', github.ref) }}
+  cancel-in-progress: false
+
 jobs:
-  test:
+  plan:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      release_version: ${{ steps.plan.outputs.release_version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0          # tags, for working out versions
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Check the tag matches the app version
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Check the branch name
+        if: github.event_name == 'pull_request'
+        run: python packaging/versioning.py check-branch "$GITHUB_HEAD_REF"
+      - name: Build number and release version
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+          BUMP: ${{ inputs.bump }}
         run: |
-          VERSION="$(python -c 'import diskmosaic; print(diskmosaic.__version__)')"
-          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME doesn't match __version__ $VERSION in diskmosaic/__init__.py. Make releases with packaging/release.sh."
-            exit 1
+          BUILD="$(python packaging/versioning.py build-number)"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "Build number: $BUILD"
+          if [ "$RELEASE" = "true" ]; then
+            if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              echo "::error::Releases are made from main only (this run is on $GITHUB_REF_NAME)."
+              exit 1
+            fi
+            ARGS=""
+            [ "$BUMP" != "auto" ] && ARGS="--bump $BUMP"
+            VERSION="$(python packaging/versioning.py next-release $ARGS)"
+            echo "release_version=$VERSION" >> "$GITHUB_OUTPUT"
+            echo "::notice::Releasing DiskMosaic $VERSION (build $BUILD)"
           fi
+
+  test:
+    needs: plan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
       - name: Install Qt's system libraries
         run: sudo apt-get update && sudo apt-get install -y libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3
       - run: pip install -r requirements.txt
@@ -40,7 +94,7 @@ jobs:
         run: python -m diskmosaic --render treemap.png --summary /usr
 
   build:
-    needs: test
+    needs: [plan, test]
     if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
@@ -52,6 +106,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0          # tags, for the version between releases
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -63,9 +119,18 @@ jobs:
             libdbus-1-3 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 \
             libxcb-render-util0 libxcb-image0
       - name: Build
-        run: bash packaging/build.sh
+        id: build
+        run: |
+          bash packaging/build.sh
+          python - <<'EOF' >> "$GITHUB_OUTPUT"
+          info = {}
+          exec(open("diskmosaic/_build.py").read(), info)
+          print("file_version=" + info["FILE_VERSION"])
+          EOF
         env:
           PYTHON: python
+          DISKMOSAIC_BUILD: ${{ needs.plan.outputs.build }}
+          DISKMOSAIC_RELEASE_VERSION: ${{ needs.plan.outputs.release_version }}
           # Signs the macOS app with the self-made certificate, so every version
           # keeps one identity and macOS keeps its permissions (Full Disk Access).
           MACOS_SIGNING_P12: ${{ secrets.MACOS_SIGNING_P12 }}
@@ -84,19 +149,21 @@ jobs:
             BIN=dist/DiskMosaic/DiskMosaic
           fi
           "$BIN" --version
+          "$BIN" --version | grep -q "${{ needs.plan.outputs.build }}" \
+            || { echo "::error::The app doesn't report this run's build number"; exit 1; }
           "$BIN" --summary --top 3 .
           "$BIN" --render smoke.png .
       - uses: actions/upload-artifact@v7
         with:
-          name: DiskMosaic-${{ matrix.os }}
+          name: DiskMosaic-${{ steps.build.outputs.file_version }}-${{ matrix.os }}
           path: |
             dist/*.dmg
             dist/*.tar.gz
           if-no-files-found: error
 
   release:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [plan, build]
+    if: needs.plan.outputs.release_version != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -105,15 +172,13 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
-      - name: Create or update the release
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.plan.outputs.release_version }}
+          BUILD: ${{ needs.plan.outputs.build }}
         run: |
           ls -la artifacts
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" artifacts/* --clobber --repo "$GITHUB_REPOSITORY"
-          else
-            gh release create "$TAG" artifacts/* --title "DiskMosaic $TAG" --generate-notes \
-              --repo "$GITHUB_REPOSITORY"
-          fi
+          gh release create "v$VERSION" artifacts/* --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "DiskMosaic $VERSION" --generate-notes \
+            --notes "Build $BUILD"
