@@ -36,7 +36,8 @@ def main(argv=None) -> int:
     ap.add_argument("--render", metavar="PNG", help="save a treemap image instead of opening the window")
     ap.add_argument("--size", default="1200x800", help="image size for --render, e.g. 1600x1000")
     ap.add_argument("--top", type=int, default=10, help="rows to show in --summary")
-    ap.add_argument("--allocated", action="store_true", help="count space used on disk, not file length")
+    ap.add_argument("--length", action="store_true", help="count file length instead of space used on disk")
+    ap.add_argument("--allocated", action="store_true", help=argparse.SUPPRESS)  # the default now; kept for old scripts
     ap.add_argument("--cross-filesystems", action="store_true", help="also scan other mounted filesystems")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = ap.parse_args(argv)
@@ -47,7 +48,7 @@ def main(argv=None) -> int:
         from .scanner import DEFAULT_LINUX_SKIP, ScanOptions, scan
         skip = DEFAULT_LINUX_SKIP if sys.platform.startswith("linux") else []
         opts = ScanOptions(one_filesystem=not args.cross_filesystems,
-                           allocated_size=args.allocated, skip_paths=skip)
+                           allocated_size=not args.length, skip_paths=skip)
         root = scan(args.folder, opts)
         if args.summary:
             _summary(root, args.top)

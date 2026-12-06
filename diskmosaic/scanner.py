@@ -77,18 +77,25 @@ def file_extension(name: str) -> str:
 
 class ScanOptions:
     def __init__(self, one_filesystem: bool = True, follow_symlinks: bool = False,
-                 allocated_size: bool = False, skip_paths: Optional[List[str]] = None):
+                 allocated_size: bool = True, skip_paths: Optional[List[str]] = None):
         # Stay on the filesystem of the starting folder (skips /proc, mounts, ...).
         self.one_filesystem = one_filesystem
         # Symlinks are never followed by default, so nothing is counted twice.
         self.follow_symlinks = follow_symlinks
-        # Report space used on disk (blocks) rather than the file's length.
+        # Report space used on disk (blocks) rather than file length, so sparse
+        # files (VM and Docker disk images) and compressed files count what
+        # they really take up.
         self.allocated_size = allocated_size
         self.skip_paths = set(os.path.abspath(p) for p in (skip_paths or []))
 
 
 DEFAULT_LINUX_SKIP = ["/proc", "/sys", "/dev", "/run"]
 MAC_DATA_VOLUME = "/System/Volumes/Data"
+# macOS st_flags bit for cloud placeholders (iCloud Drive, Google Drive, Dropbox,
+# OneDrive...) whose contents aren't on this disk. Opening one makes macOS fetch
+# it over the network, which is slow and can time out.
+SF_DATALESS = 0x40000000
+ONLINE_ONLY = "online only, not on this disk (skipped)"
 
 
 class ScanCancelled(Exception):
@@ -142,7 +149,7 @@ def scan(root_path: str, options: Optional[ScanOptions] = None,
             folder.error = exc.strerror or str(exc)
             continue
         with it:
-            for entry in it:
+            for entry in _entries(it, folder):
                 try:
                     is_link = entry.is_symlink()
                     if is_link and not options.follow_symlinks:
@@ -170,9 +177,14 @@ def scan(root_path: str, options: Optional[ScanOptions] = None,
                     if sub_path in skip_paths:
                         child.error = "skipped"
                         continue
+                    if _online_only(est):
+                        child.error = ONLINE_ONLY
+                        continue
                     stack.append((child, sub_path))
                 else:
-                    size = _size(est, options)
+                    online_only = _online_only(est)
+                    # An online-only file takes no space on this disk.
+                    size = 0 if online_only else _size(est, options)
                     if est.st_nlink > 1 and stat.S_ISREG(est.st_mode):
                         key = (est.st_dev, est.st_ino)
                         if key in seen_inodes:
@@ -180,6 +192,8 @@ def scan(root_path: str, options: Optional[ScanOptions] = None,
                         else:
                             seen_inodes.add(key)
                     node = Node(entry.name, folder, False, size, est.st_mtime)
+                    if online_only:
+                        node.error = ONLINE_ONLY
                     folder.children.append(node)
                     files_seen += 1
                     bytes_seen += size
@@ -194,6 +208,25 @@ def scan(root_path: str, options: Optional[ScanOptions] = None,
     if progress is not None:
         progress(files_seen, bytes_seen, root_path)
     return root
+
+
+def _entries(it, folder: Node):
+    """Yield entries from a scandir iterator. If reading the folder fails part
+    way (a network timeout, a disk error), note it on the folder and keep what
+    was read, instead of abandoning the whole scan."""
+    while True:
+        try:
+            entry = next(it)
+        except StopIteration:
+            return
+        except OSError as exc:
+            folder.error = f"couldn't read all of this folder: {exc.strerror or exc}"
+            return
+        yield entry
+
+
+def _online_only(st: os.stat_result) -> bool:
+    return bool(getattr(st, "st_flags", 0) & SF_DATALESS)
 
 
 def _size(st: os.stat_result, options: ScanOptions) -> int:
