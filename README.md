@@ -23,6 +23,24 @@ Clicking anything in one view selects it in the others. Picking a file type outl
 - Free space on the disk is shown in the status bar.
 - Command line extras: a text summary and a headless PNG of the map.
 
+## System requirements
+
+| Download | Runs on |
+| --- | --- |
+| `macos-arm64.dmg` | Apple silicon Macs with **macOS 14.4 (Sonoma) or later** |
+| `macos-x86_64.dmg` | Intel Macs with **macOS 14.4 (Sonoma) or later** |
+| `linux-x86_64.tar.gz` | 64-bit Intel and AMD PCs with **glibc 2.35 or later**: Ubuntu 22.04, Debian 12, Fedora 36, Linux Mint 21 or newer |
+| `linux-aarch64.tar.gz` | ARM64 machines with **glibc 2.39 or later**: Ubuntu 24.04, Debian 13, Fedora 40, RHEL 10 or newer |
+
+**glibc** is the system C library every Linux program depends on. A program built against a newer glibc won't start on an older system. Run `ldd --version` to see yours, and `uname -m` to see whether you need the `x86_64` or `aarch64` download.
+
+- **Linux x86_64:** RHEL, Rocky and AlmaLinux 9 (glibc 2.34) are too old.
+- **Linux ARM64:** needs a newer system than x86_64, because Qt only publishes its ARM64 Linux libraries for glibc 2.39 and newer. Raspberry Pi OS based on Debian 12 (glibc 2.36) and Ubuntu 22.04 on ARM are too old.
+- **Linux desktop:** needs an X11 or Wayland desktop. On a minimal system you may need `libxcb-cursor0` (Debian, Ubuntu) or `xcb-util-cursor` (Fedora).
+- **Older systems:** run DiskMosaic from source instead (see Run it below). That needs Python 3.9 or newer and a PySide6 version that supports your system.
+
+Every build is checked against these limits (`packaging/check_requirements.py`), so a newer Qt, Python or build machine can't quietly raise them.
+
 ## Full Disk Access (macOS)
 
 macOS protects many places in your home folder: Desktop, Documents, Downloads, iCloud Drive, each cloud storage provider, Mail, Messages, the Photos library and other apps' data. Without permission, macOS asks separately before an app opens each one, so scanning your home folder or the whole disk would mean prompt after prompt.
@@ -172,7 +190,7 @@ cd DiskMosaic-<version>-linux-x86_64
 
 On an ARM64 machine (an ARM laptop, server or virtual machine), use the `linux-aarch64` download instead. Run `uname -m` to check: `x86_64` or `aarch64`.
 
-Or run it in place with `./DiskMosaic/DiskMosaic`. The x86_64 build is made on Ubuntu 22.04 and should run on any distribution from about 2022 onward. The ARM64 build needs a newer system (glibc 2.39 or later: Ubuntu 24.04, Debian 13, Fedora 40 or newer), because that's the oldest Qt publishes ARM64 Linux packages for. Raspberry Pi OS based on Debian 12 is too old for it; run DiskMosaic from source there. On a minimal system you may need `libxcb-cursor0` (Debian/Ubuntu) or `xcb-util-cursor` (Fedora).
+Or run it in place with `./DiskMosaic/DiskMosaic`. Check [System requirements](#system-requirements) for the oldest Linux versions each download runs on.
 
 ## How it's built
 
