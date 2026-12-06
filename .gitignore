@@ -7,3 +7,4 @@ dist/
 !packaging/diskmosaic.spec
 packaging/build/
 *.egg-info/
+diskmosaic/_build.py
