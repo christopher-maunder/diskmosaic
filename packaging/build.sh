@@ -12,7 +12,7 @@ eval "$("$PY" packaging/versioning.py stamp)"
 echo "Building DiskMosaic $VERSION (build $BUILD)"
 ARCH="$(uname -m)"
 
-"$PY" -m pip install -q -r requirements.txt "pyinstaller>=6" pillow
+"$PY" -m pip install -q -r requirements.txt pyinstaller pillow -c packaging/constraints.txt
 mkdir -p packaging/build
 "$PY" packaging/make_icon.py packaging/build/icon.png
 rm -rf build dist/DiskMosaic dist/DiskMosaic.app
