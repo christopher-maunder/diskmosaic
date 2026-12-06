@@ -155,6 +155,12 @@ jobs:
             || { echo "::error::The app doesn't report this run's build number"; exit 1; }
           "$BIN" --summary --top 3 .
           "$BIN" --render smoke.png .
+          # Still within the README's "System requirements" (glibc / macOS version)?
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            python packaging/check_requirements.py dist/DiskMosaic.app
+          else
+            python packaging/check_requirements.py dist/DiskMosaic
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: DiskMosaic-${{ steps.build.outputs.file_version }}-${{ matrix.os }}

@@ -66,7 +66,8 @@ if sys.platform == "darwin":
             "CFBundleVersion": BUILD_INFO["BUNDLE_BUILD"],    # build time, one integer
             "DiskMosaicVersion": BUILD_INFO["VERSION"],
             "NSHighResolutionCapable": True,
-            "LSMinimumSystemVersion": "11.0",
+            # Qt 6.12 needs macOS 14.4; check_requirements.py checks this in CI.
+            "LSMinimumSystemVersion": "14.4",
             "NSHumanReadableCopyright": "DiskMosaic",
         },
     )
