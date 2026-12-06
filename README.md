@@ -125,23 +125,36 @@ macOS remembers permissions such as Full Disk Access per app identity. `packagin
 
 A new certificate means granting Full Disk Access once more. Because it isn't an Apple Developer ID, other people's Macs still show the "Open Anyway" step the first time.
 
-### Automatic builds on GitHub
+### Making changes and releases
 
-`.github/workflows/build.yml` runs the tests on every push and pull request, and builds the macOS (Apple silicon and Intel) and Linux apps on every push to `main`. You can download those from the run's Artifacts. Those builds keep the version number of the last release, so don't hand them out as a new version.
+**Branches.** Every change goes on its own branch and reaches `main` through a pull request. Name the branch after the kind of change:
 
-### Making a release
-
-Every release gets a new version number. Make it with the release script, from an up-to-date `main` with nothing uncommitted:
+| Branch | Kind of change | Version bump |
+| --- | --- | --- |
+| `fix/short-name` | bug fix | 0.1.2 → 0.1.3 |
+| `feature/short-name` | minor change or new function | 0.1.2 → 0.2.0 |
+| `major/short-name` | major overhaul | 0.1.2 → 1.0.0 |
 
 ```
-bash packaging/release.sh 0.1.2
+git switch -c fix/scan-timeout
+# ...make the change, commit...
+git push -u origin fix/scan-timeout
+gh pr create --fill
 ```
 
-The script refuses a version that isn't higher than the current one. It runs the tests, sets `__version__` in `diskmosaic/__init__.py`, commits "Release 0.1.2", tags `v0.1.2` and pushes. GitHub Actions then builds the three apps and attaches them to a GitHub release for that tag. CI fails the release if a tag doesn't match `__version__`, so a hand-made tag can't publish apps with the wrong version.
+Pull requests run the tests and fail if the branch isn't named this way.
 
-`diskmosaic/__init__.py` is the only place the version lives. The app, the command line, `pyproject.toml`, the macOS app info and the download names all read it from there.
+**Build numbers.** `.github/workflows/build.yml` builds the macOS (Apple silicon and Intel) and Linux apps on every push to `main` and to `fix/`, `feature/` and `major/` branches. Each run gets a build number, the UTC time it started as `YYYYMMDD.HHMMSS`, shared by all three apps. Between releases the version is the last release plus that build number and the commit, for example `0.1.2+20261206.041530.abc1234`, so every build can be told apart. `DiskMosaic --version` and the About box show it, and the downloads (from the run's Artifacts) are named with it.
 
-Use the third number for fixes (0.1.1 → 0.1.2), the second for new features (0.1.2 → 0.2.0), and the first for big changes.
+**Releases.** Merged changes collect on `main` until you decide to release. Then either click **Actions ▸ Build ▸ Run workflow** on `main` with **release** ticked, or run:
+
+```
+bash packaging/release.sh
+```
+
+GitHub looks at the pull requests merged into `main` since the last release and bumps the version by the biggest change among them. It builds the three apps with that version, tags the release `vX.Y.Z` and publishes it with the apps attached. To choose the bump yourself, pick it in the **bump** menu or run `bash packaging/release.sh feature` (or `fix`, `major`).
+
+The version lives only in the release tags. Nothing is committed to `main` for a release, and `packaging/versioning.py` works out every version and build number.
 
 ### Installing a build
 
@@ -166,7 +179,7 @@ Or run it in place with `./DiskMosaic/DiskMosaic`. The Linux build is made on Ub
 - `diskmosaic/actions.py`: open, reveal, trash and delete for macOS and Linux.
 - `diskmosaic/app.py`: the window.
 - `diskmosaic/macaccess.py`: the macOS Full Disk Access check and the list of protected folders.
-- `packaging/`: the build, signing and release scripts, PyInstaller spec, icon, Linux installer and the third-party license texts.
+- `packaging/`: the build, signing, versioning and release scripts, PyInstaller spec, icon, Linux installer and the third-party license texts.
 - `.github/workflows/build.yml`: tests, builds and releases on GitHub.
 
 ## License

@@ -1,11 +1,11 @@
 # PyInstaller spec for DiskMosaic. Build with packaging/build.sh (or: pyinstaller packaging/diskmosaic.spec).
 import os
-import re
 import sys
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
-VERSION = re.search(r'__version__ = "([^"]+)"',
-                    open(os.path.join(ROOT, "diskmosaic", "__init__.py")).read()).group(1)
+# Written by `packaging/versioning.py stamp` (build.sh runs it first).
+BUILD_INFO = {}
+exec(open(os.path.join(ROOT, "diskmosaic", "_build.py")).read(), BUILD_INFO)
 ICON_PNG = os.path.join(ROOT, "packaging", "build", "icon.png")
 
 # Qt pieces DiskMosaic doesn't use; leaving them out keeps the download small.
@@ -60,10 +60,11 @@ if sys.platform == "darwin":
         name="DiskMosaic.app",
         icon=ICON_PNG if os.path.exists(ICON_PNG) else None,
         bundle_identifier="app.diskmosaic.DiskMosaic",
-        version=VERSION,
+        version=BUILD_INFO["BASE_VERSION"],
         info_plist={
-            "CFBundleShortVersionString": VERSION,
-            "CFBundleVersion": VERSION,
+            "CFBundleShortVersionString": BUILD_INFO["BASE_VERSION"],
+            "CFBundleVersion": BUILD_INFO["BUNDLE_BUILD"],    # build time, one integer
+            "DiskMosaicVersion": BUILD_INFO["VERSION"],
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "11.0",
             "NSHumanReadableCopyright": "DiskMosaic",

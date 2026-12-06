@@ -1,49 +1,23 @@
 #!/usr/bin/env bash
-# Makes a DiskMosaic release:
-#   bash packaging/release.sh 0.1.1
-# Sets __version__ in diskmosaic/__init__.py (the only place the version lives),
-# runs the tests, commits "Release 0.1.1", tags v0.1.1 and pushes both. Pushing
-# the tag makes GitHub Actions build the macOS and Linux apps and attach them to
-# a GitHub release. Add --no-push to stop before pushing.
+# Starts a DiskMosaic release on GitHub and follows it:
+#   bash packaging/release.sh            # bump worked out from merged branches
+#   bash packaging/release.sh feature    # or choose: fix | feature | major
+# Same as Actions > Build > Run workflow on main with "release" ticked. GitHub
+# works out the version from the pull requests merged into main since the last
+# release (fix/ -> 0.0.1, feature/ -> 0.1.0, major/ -> 1.0.0), builds the apps,
+# tags vX.Y.Z and publishes the release. Nothing is committed to main.
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT"
-PY="${PYTHON:-python3}"
-die() { echo "release: $*" >&2; exit 1; }
+cd "$(dirname "$0")/.."
+BUMP="${1:-auto}"
+case "$BUMP" in auto|fix|feature|major) ;; *) echo "usage: packaging/release.sh [fix|feature|major]" >&2; exit 1 ;; esac
 
-NEW="${1:-}"
-PUSH=1
-[ "${2:-}" = "--no-push" ] && PUSH=0
-[[ "$NEW" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "usage: packaging/release.sh X.Y.Z [--no-push]"
-
-INIT=diskmosaic/__init__.py
-CUR="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$INIT")"
-[ -n "$CUR" ] || die "couldn't read __version__ from $INIT"
-"$PY" - "$CUR" "$NEW" <<'EOF' || die "$NEW must be higher than the current version $CUR"
-import sys
-cur, new = (tuple(int(p) for p in v.split(".")) for v in sys.argv[1:])
-sys.exit(0 if new > cur else 1)
-EOF
-
-[ "$(git rev-parse --abbrev-ref HEAD)" = "main" ] || die "switch to main first"
-git diff --quiet && git diff --cached --quiet || die "commit or stash your changes first"
 git fetch -q origin main --tags
-[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "main isn't the same as origin/main; pull or push first"
-! git rev-parse -q --verify "refs/tags/v$NEW" >/dev/null || die "tag v$NEW already exists"
+echo "Last release: $(git describe --tags --abbrev=0 --match 'v[0-9]*' origin/main 2>/dev/null || echo none)"
+echo "Next version: $(python3 packaging/versioning.py next-release $([ "$BUMP" != auto ] && echo --bump "$BUMP"))"
 
-echo "Running tests..."
-QT_QPA_PLATFORM=offscreen "$PY" -m unittest discover -s tests -q || die "tests failed; nothing changed"
-
-sed -i.bak "s/^__version__ = \".*\"$/__version__ = \"$NEW\"/" "$INIT" && rm -f "$INIT.bak"
-git add "$INIT"
-git commit -q -m "Release $NEW"
-git tag -a "v$NEW" -m "DiskMosaic $NEW"
-echo "Committed and tagged v$NEW (was $CUR)."
-
-if [ "$PUSH" = 1 ]; then
-  git push -q --atomic origin main "v$NEW"
-  echo "Pushed. GitHub Actions is building the release:"
-  echo "  $(gh browse -n 2>/dev/null || git remote get-url origin)/actions"
-else
-  echo "Not pushed. When ready: git push --atomic origin main v$NEW"
-fi
+gh workflow run build.yml --ref main -f release=true -f bump="$BUMP"
+sleep 5
+RUN="$(gh run list --workflow build.yml --branch main --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId')"
+echo "Release run: $(gh run view "$RUN" --json url --jq .url)"
+gh run watch "$RUN" --exit-status
+gh release view --json tagName,url --jq '"Published \(.tagName): \(.url)"'

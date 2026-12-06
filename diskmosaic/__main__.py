@@ -10,7 +10,7 @@ import argparse
 import os
 import sys
 
-from . import __version__
+from . import version_label
 
 
 def _summary(root, top: int) -> None:
@@ -39,7 +39,7 @@ def main(argv=None) -> int:
     ap.add_argument("--length", action="store_true", help="count file length instead of space used on disk")
     ap.add_argument("--allocated", action="store_true", help=argparse.SUPPRESS)  # the default now; kept for old scripts
     ap.add_argument("--cross-filesystems", action="store_true", help="also scan other mounted filesystems")
-    ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    ap.add_argument("--version", action="version", version=f"%(prog)s {version_label()}")
     args = ap.parse_args(argv)
 
     if args.summary or args.render:

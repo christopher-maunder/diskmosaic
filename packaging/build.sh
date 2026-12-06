@@ -7,7 +7,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 PY="${PYTHON:-python3}"
-VERSION="$("$PY" -c 'import re;print(re.search(r"__version__ = \"([^\"]+)\"",open("diskmosaic/__init__.py").read()).group(1))')"
+# Version and timestamp build number (a release passes DISKMOSAIC_RELEASE_VERSION).
+eval "$("$PY" packaging/versioning.py stamp)"
+echo "Building DiskMosaic $VERSION (build $BUILD)"
 ARCH="$(uname -m)"
 
 "$PY" -m pip install -q -r requirements.txt "pyinstaller>=6" pillow
@@ -22,7 +24,7 @@ case "$(uname -s)" in
     # Apple's signature checks.
     find dist/DiskMosaic.app -type l ! -exec test -e {} \; -delete
     bash packaging/sign_mac.sh dist/DiskMosaic.app
-    OUT="dist/DiskMosaic-$VERSION-macos-$ARCH.dmg"
+    OUT="dist/DiskMosaic-$FILE_VERSION-macos-$ARCH.dmg"
     rm -f "$OUT"
     STAGE="$(mktemp -d)"
     cp -R dist/DiskMosaic.app "$STAGE/"
@@ -31,7 +33,7 @@ case "$(uname -s)" in
     rm -rf "$STAGE"
     ;;
   Linux)
-    NAME="DiskMosaic-$VERSION-linux-$ARCH"
+    NAME="DiskMosaic-$FILE_VERSION-linux-$ARCH"
     STAGE="$(mktemp -d)/$NAME"
     mkdir -p "$STAGE"
     cp -R dist/DiskMosaic "$STAGE/DiskMosaic"
