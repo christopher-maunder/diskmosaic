@@ -112,7 +112,7 @@ The tests cover the scanner (totals, hard links, symlinks, unreadable folders), 
 `packaging/build.sh` makes a standalone app for the machine it runs on, with Python and Qt bundled, so the people you give it to don't need Python:
 
 - **macOS:** `dist/DiskMosaic-<version>-macos-<arch>.dmg` with `DiskMosaic.app` inside (arm64 on Apple silicon, x86_64 on Intel).
-- **Linux:** `dist/DiskMosaic-<version>-linux-<arch>.tar.gz` with the app, a menu entry and `install-linux.sh`.
+- **Linux:** `dist/DiskMosaic-<version>-linux-<arch>.tar.gz` with the app, a menu entry and `install-linux.sh` (x86_64 on Intel and AMD PCs, aarch64 on ARM64 machines).
 
 ```
 python3 -m venv .venv && source .venv/bin/activate
@@ -146,7 +146,7 @@ gh pr create --fill
 
 Pull requests run the tests and fail if the branch isn't named this way.
 
-**Build numbers.** `.github/workflows/build.yml` builds the macOS (Apple silicon and Intel) and Linux apps on every push to `main` and to `fix/`, `feature/` and `major/` branches. Each run gets a build number, the UTC time it started as `YYYYMMDD.HHMMSS`, shared by all three apps. Between releases the version is the last release plus that build number and the commit, for example `0.1.2+20261206.041530.abc1234`, so every build can be told apart. `DiskMosaic --version` and the About box show it, and the downloads (from the run's Artifacts) are named with it.
+**Build numbers.** `.github/workflows/build.yml` builds the macOS (Apple silicon and Intel) and Linux (x86_64 and ARM64) apps on every push to `main` and to `fix/`, `feature/` and `major/` branches. Each run gets a build number, the UTC time it started as `YYYYMMDD.HHMMSS`, shared by all four apps. Between releases the version is the last release plus that build number and the commit, for example `0.1.2+20261206.041530.abc1234`, so every build can be told apart. `DiskMosaic --version` and the About box show it, and the downloads (from the run's Artifacts) are named with it.
 
 **Releases.** Merged changes collect on `main` until you decide to release. Then either click **Actions ▸ Build ▸ Run workflow** on `main` with **release** ticked, or run:
 
@@ -154,7 +154,7 @@ Pull requests run the tests and fail if the branch isn't named this way.
 bash packaging/release.sh
 ```
 
-GitHub looks at the pull requests merged into `main` since the last release and bumps the version by the biggest change among them. It builds the three apps with that version, tags the release `vX.Y.Z` and publishes it with the apps attached. To choose the bump yourself, pick it in the **bump** menu or run `bash packaging/release.sh feature` (or `fix`, `major`).
+GitHub looks at the pull requests merged into `main` since the last release and bumps the version by the biggest change among them. It builds the four apps with that version, tags the release `vX.Y.Z` and publishes it with the apps attached. To choose the bump yourself, pick it in the **bump** menu or run `bash packaging/release.sh feature` (or `fix`, `major`).
 
 The version lives only in the release tags. Nothing is committed to `main` for a release, and `packaging/versioning.py` works out every version and build number.
 
@@ -170,7 +170,9 @@ cd DiskMosaic-<version>-linux-x86_64
 ./install-linux.sh
 ```
 
-Or run it in place with `./DiskMosaic/DiskMosaic`. The Linux build is made on Ubuntu 22.04 and should run on any distribution from about 2022 onward. On a minimal system you may need `libxcb-cursor0` (Debian/Ubuntu) or `xcb-util-cursor` (Fedora).
+On an ARM64 machine (an ARM laptop, server or virtual machine), use the `linux-aarch64` download instead. Run `uname -m` to check: `x86_64` or `aarch64`.
+
+Or run it in place with `./DiskMosaic/DiskMosaic`. The x86_64 build is made on Ubuntu 22.04 and should run on any distribution from about 2022 onward. The ARM64 build needs a newer system (glibc 2.39 or later: Ubuntu 24.04, Debian 13, Fedora 40 or newer), because that's the oldest Qt publishes ARM64 Linux packages for. Raspberry Pi OS based on Debian 12 is too old for it; run DiskMosaic from source there. On a minimal system you may need `libxcb-cursor0` (Debian/Ubuntu) or `xcb-util-cursor` (Fedora).
 
 ## How it's built
 

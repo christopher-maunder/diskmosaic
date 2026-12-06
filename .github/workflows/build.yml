@@ -3,7 +3,8 @@ name: Build
 # How changes and releases work (details in README "Making changes and releases"):
 # - Changes go on branches named fix/..., feature/... or major/... and reach main
 #   through pull requests. Pull requests run the tests and check the branch name.
-# - Pushes to main and to those branches build the macOS and Linux apps. Every
+# - Pushes to main and to those branches build the macOS (Apple silicon, Intel) and
+#   Linux (x86_64, ARM64) apps. Every
 #   run gets one build number, the UTC time it started (YYYYMMDD.HHMMSS), and the
 #   apps are downloadable from the run's "Artifacts".
 # - A release is started by hand: Actions > Build > Run workflow on main, with
@@ -102,7 +103,8 @@ jobs:
         include:
           - os: macos-15          # Apple silicon (arm64)
           - os: macos-15-intel    # Intel Macs (x86_64)
-          - os: ubuntu-22.04      # older glibc, so the Linux build runs on more distros
+          - os: ubuntu-22.04      # Linux x86_64; older glibc, so it runs on more distros
+          - os: ubuntu-24.04-arm  # Linux ARM64 (aarch64); Qt's ARM64 packages need glibc 2.39+
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
