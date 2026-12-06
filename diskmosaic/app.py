@@ -947,7 +947,12 @@ class MainWindow(QMainWindow):
         QMessageBox.about(self, APP_NAME,
                           f"<b>{APP_NAME}</b> {__version__}<br><br>"
                           "See what's filling your disk: a folder tree, a tile map of every "
-                          "file colored by type, and a list of file types by size.")
+                          "file colored by type, and a list of file types by size.<br><br>"
+                          "Open source under the MIT License: "
+                          "<a href='https://github.com/christopher-maunder/diskmosaic'>"
+                          "github.com/christopher-maunder/diskmosaic</a><br>"
+                          "Includes Qt and Qt for Python (LGPL v3) and Python (PSF License). "
+                          "Their licenses are in the app's licenses folder.")
 
     def closeEvent(self, event):
         if self.worker is not None:
