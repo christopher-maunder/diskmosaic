@@ -609,7 +609,7 @@ class MainWindow(QMainWindow):
         self.a_one_fs.setChecked(self.settings.value("one_fs", True, type=bool))
         self.a_one_fs.toggled.connect(lambda v: self.settings.setValue("one_fs", v))
         self.a_alloc = QAction("Count Space Used on Disk (not file length)", self, checkable=True)
-        self.a_alloc.setChecked(self.settings.value("alloc", False, type=bool))
+        self.a_alloc.setChecked(self.settings.value("alloc", True, type=bool))
         self.a_alloc.toggled.connect(lambda v: self.settings.setValue("alloc", v))
 
         mb = self.menuBar()

@@ -15,7 +15,8 @@ Clicking anything in one view selects it in the others. Picking a file type outl
 - Fast background scan with live progress and a Stop button.
 - Stays on one filesystem by default, never follows symlinks, and counts hard-linked files once.
 - On Linux it skips `/proc`, `/sys`, `/dev` and `/run`. On macOS it treats the system and data volumes as one disk, so scanning `/` doesn't count `/Users` twice.
-- Optional "space used on disk" mode instead of file length (Scan Options menu).
+- Counts the space each file really takes on disk, so sparse files such as Docker and virtual machine disk images aren't counted at their full nominal size. To count file length instead, untick **Count Space Used on Disk** in the Scan Options menu, or use `--length` on the command line.
+- Online-only files and folders from iCloud Drive, Google Drive, Dropbox and other cloud services aren't downloaded or counted, since they aren't on the disk. If a folder can't be read completely, the scan marks it and carries on.
 - Double-click a folder (in the tree or the map) to zoom the map into it. **Up** and **Whole scan** step back out.
 - Right-click any item: Open, Reveal in Finder / File Manager, Copy Path, Move to Trash, Delete Permanently.
 - Deleting always asks first, with the item's size and path, and Cancel is the default button. Move to Trash is recoverable; Delete Permanently says it can't be undone. DiskMosaic refuses to delete the scanned folder itself or system folders such as `/`, your home folder, `/usr` or `/Applications`.
@@ -65,7 +66,7 @@ On Fedora: `sudo dnf install xcb-util-cursor`. Reveal in File Manager works with
 ```
 python -m diskmosaic --summary /usr                         # biggest items and file types
 python -m diskmosaic --render map.png --size 1600x1000 ~    # save the tile map as a picture
-python -m diskmosaic --summary --allocated --top 20 /       # count blocks on disk, show 20 rows
+python -m diskmosaic --summary --length --top 20 /          # count file length, show 20 rows
 ```
 
 Here is `/usr` from a Linux machine rendered with `--render`:
