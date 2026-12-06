@@ -11,13 +11,13 @@ from PySide6.QtCore import (QAbstractItemModel, QAbstractTableModel, QModelIndex
                             QSettings, QSize, Qt, QThread, QTimer, Signal)
 from PySide6.QtGui import (QAction, QColor, QGuiApplication, QIcon, QImage, QKeySequence,
                            QPainter, QPixmap)
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileDialog, QHBoxLayout,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QFileDialog, QHBoxLayout,
                                QHeaderView, QLabel, QMainWindow, QMenu, QMessageBox,
                                QProgressBar, QSplitter, QStyle, QStyledItemDelegate,
                                QTableView, QToolBar, QToolButton, QTreeView, QVBoxLayout,
                                QWidget)
 
-from . import __version__, actions
+from . import __version__, actions, macaccess
 from .filetypes import ExtStat, color_map, extension_stats
 from .render import draw_highlights, paint_treemap
 from .scanner import (DEFAULT_LINUX_SKIP, Node, ScanCancelled, ScanOptions, human_size,
@@ -483,6 +483,7 @@ class MainWindow(QMainWindow):
         self.worker: Optional[ScanWorker] = None
         self._syncing = False
         self.ext_stats: List[ExtStat] = []
+        self.skipped_for_access = 0   # protected folders left out of this scan
 
         # Views
         self.tree_model = TreeModel(self)
@@ -626,6 +627,8 @@ class MainWindow(QMainWindow):
         m = mb.addMenu("&Scan Options")
         m.addActions([self.a_one_fs, self.a_alloc])
         m = mb.addMenu("&Help")
+        if macaccess.IS_MAC:
+            m.addAction(act("Full Disk Access…", self.show_full_disk_access))
         m.addAction(act(f"About {APP_NAME}", self.about))
 
         tb = QToolBar("Main")
@@ -668,10 +671,15 @@ class MainWindow(QMainWindow):
         if self.worker is not None:
             return
         path = os.path.abspath(os.path.expanduser(path))
+        needs_access = self._check_full_disk_access(path)
+        if needs_access is None:
+            return
         self.settings.setValue("last_folder", path)
+        self.skipped_for_access = len(needs_access)
         skip = DEFAULT_LINUX_SKIP if sys.platform.startswith("linux") else []
         opts = ScanOptions(one_filesystem=self.a_one_fs.isChecked(),
-                           allocated_size=self.a_alloc.isChecked(), skip_paths=skip)
+                           allocated_size=self.a_alloc.isChecked(), skip_paths=skip,
+                           needs_access=needs_access)
         self.worker = ScanWorker(path, opts)
         self.worker.progress.connect(self._scan_progress)
         self.worker.done.connect(self._scan_done)
@@ -724,8 +732,12 @@ class MainWindow(QMainWindow):
             free = f"   ·   {human_size(du.free)} free of {human_size(du.total)} on this disk"
         except OSError:
             free = ""
+        skipped = ""
+        if self.skipped_for_access:
+            skipped = (f"   ·   {self.skipped_for_access} protected folders skipped "
+                       "(Help ▸ Full Disk Access)")
         self.status.setText(f"{r.path()}: {human_size(r.size)} in {r.files:,} files and "
-                            f"{r.dirs:,} folders{free}")
+                            f"{r.dirs:,} folders{free}{skipped}")
 
     # -- selection sync ----------------------------------------------------
     def selected_node(self) -> Optional[Node]:
@@ -866,6 +878,70 @@ class MainWindow(QMainWindow):
         idx = self.tree_model.index_for(parent)
         self.tree.setCurrentIndex(idx)
         self._show_totals()
+
+    # -- macOS Full Disk Access ---------------------------------------------
+    def _check_full_disk_access(self, path: str) -> Optional[List[str]]:
+        """Folders the scan of *path* should leave alone, or None to cancel.
+
+        On a Mac without Full Disk Access, a scan that reaches protected
+        folders (Desktop, Documents, cloud storage, other apps' data...) would
+        make macOS ask about each one. Ask once here instead.
+        """
+        protected = macaccess.protected_inside(path)
+        if not protected or macaccess.has_full_disk_access():
+            return []
+        if self.settings.value("fda_dont_ask", False, type=bool):
+            return protected
+        choice = self.full_disk_access_dialog(len(protected))
+        if choice == "settings":
+            macaccess.open_full_disk_access_settings()
+            return None
+        if choice == "without":
+            return protected
+        return None
+
+    def full_disk_access_dialog(self, n_protected: int = 0) -> str:
+        """Explain Full Disk Access. Returns 'settings', 'without' or 'cancel'."""
+        box = QMessageBox(self)
+        box.setWindowTitle("Full Disk Access")
+        box.setIcon(QMessageBox.Information)
+        box.setText("To scan everything, DiskMosaic needs Full Disk Access.")
+        where = (f"This scan reaches {n_protected} folders that macOS protects"
+                 if n_protected else "Scans of your home folder or disk reach folders macOS protects")
+        box.setInformativeText(
+            f"{where} (Desktop, Documents, Downloads, iCloud Drive, cloud storage and "
+            "other apps' data). Without Full Disk Access, macOS asks about each one "
+            "separately.\n\n"
+            "Turn on DiskMosaic in System Settings ▸ Privacy & Security ▸ Full Disk "
+            "Access, then quit and reopen DiskMosaic when macOS offers. If DiskMosaic "
+            "isn't in the list, drag it in from the Finder window that opens.\n\n"
+            "Or scan without those folders: they're left alone (no prompts) and "
+            "show as needing Full Disk Access.")
+        b_settings = box.addButton("Open Full Disk Access Settings", QMessageBox.AcceptRole)
+        b_without = box.addButton("Scan Without Them", QMessageBox.ActionRole)
+        box.addButton(QMessageBox.Cancel)
+        box.setDefaultButton(b_settings)
+        dont_ask = QCheckBox("Don't ask again (always scan without them)")
+        dont_ask.setChecked(self.settings.value("fda_dont_ask", False, type=bool))
+        box.setCheckBox(dont_ask)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is b_without:
+            self.settings.setValue("fda_dont_ask", dont_ask.isChecked())
+            return "without"
+        if clicked is b_settings:
+            self.settings.setValue("fda_dont_ask", False)
+            return "settings"
+        return "cancel"
+
+    def show_full_disk_access(self):
+        if macaccess.has_full_disk_access():
+            QMessageBox.information(self, "Full Disk Access",
+                                    "DiskMosaic has Full Disk Access, so it can scan everything "
+                                    "without macOS asking about each folder.")
+            return
+        if self.full_disk_access_dialog() == "settings":
+            macaccess.open_full_disk_access_settings()
 
     def about(self):
         QMessageBox.about(self, APP_NAME,

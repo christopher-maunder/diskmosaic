@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from diskmosaic import scanner
+from diskmosaic import macaccess, scanner
 from diskmosaic.filetypes import extension_stats
 from diskmosaic.scanner import ScanOptions, file_extension, remove_node, scan
 from diskmosaic.treemap import TileIndex, hit_test, layout_tree, squarify
@@ -165,6 +165,51 @@ class ScannerTests(unittest.TestCase):
         length = next(c for c in scan(self.tmp.name, LENGTH).children if c.name == "disk.img")
         self.assertEqual(length.size, 1 << 30)
         self.assertLess(on_disk.size, 1 << 20)
+
+
+class FullDiskAccessTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = os.path.join(os.path.realpath(self.tmp.name), "home")
+        for rel in ("Documents", "Library/Containers", "Movies"):
+            os.makedirs(os.path.join(self.home, rel))
+        write(os.path.join(self.home, "Documents", "doc.txt"), 100)
+        write(os.path.join(self.home, "Movies", "clip.mov"), 200)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_protected_inside(self):
+        found = macaccess.protected_inside(self.home, home=self.home)
+        self.assertEqual(sorted(found), [os.path.join(self.home, "Documents"),
+                                         os.path.join(self.home, "Library/Containers")])
+        # Scanning the parent of the home folder (like / or /Users) reaches them too.
+        self.assertEqual(len(macaccess.protected_inside(self.tmp.name, home=self.home)), 2)
+        # Scanning inside a protected folder: macOS asks just once, so no list.
+        docs = os.path.join(self.home, "Documents")
+        self.assertEqual(macaccess.protected_inside(docs, home=self.home), [])
+        # A folder that holds no protected places.
+        self.assertEqual(macaccess.protected_inside(os.path.join(self.home, "Movies"),
+                                                    home=self.home), [])
+
+    def test_needs_access_folders_are_left_unopened(self):
+        protected = macaccess.protected_inside(self.home, home=self.home)
+        opened = []
+        real_scandir = scanner.os.scandir
+        def spy(path):
+            opened.append(path)
+            return real_scandir(path)
+        with mock.patch.object(scanner.os, "scandir", spy):
+            root = scan(self.home, ScanOptions(allocated_size=False, needs_access=protected))
+        docs = next(c for c in root.children if c.name == "Documents")
+        self.assertEqual(docs.error, scanner.NEEDS_ACCESS)
+        self.assertEqual(docs.size, 0)
+        self.assertFalse(any(p in opened for p in protected))
+        self.assertEqual(root.size, 200)                 # Movies still scanned
+
+    @unittest.skipUnless(macaccess.IS_MAC, "macOS only")
+    def test_has_full_disk_access_runs_without_error(self):
+        self.assertIn(macaccess.has_full_disk_access(), (True, False))
 
 
 class TreemapTests(unittest.TestCase):

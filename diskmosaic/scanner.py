@@ -77,7 +77,8 @@ def file_extension(name: str) -> str:
 
 class ScanOptions:
     def __init__(self, one_filesystem: bool = True, follow_symlinks: bool = False,
-                 allocated_size: bool = True, skip_paths: Optional[List[str]] = None):
+                 allocated_size: bool = True, skip_paths: Optional[List[str]] = None,
+                 needs_access: Optional[List[str]] = None):
         # Stay on the filesystem of the starting folder (skips /proc, mounts, ...).
         self.one_filesystem = one_filesystem
         # Symlinks are never followed by default, so nothing is counted twice.
@@ -87,6 +88,9 @@ class ScanOptions:
         # they really take up.
         self.allocated_size = allocated_size
         self.skip_paths = set(os.path.abspath(p) for p in (skip_paths or []))
+        # Folders to leave unopened because macOS would ask for permission to
+        # open them (see macaccess.py). They show as NEEDS_ACCESS.
+        self.needs_access = set(os.path.abspath(p) for p in (needs_access or []))
 
 
 DEFAULT_LINUX_SKIP = ["/proc", "/sys", "/dev", "/run"]
@@ -96,6 +100,7 @@ MAC_DATA_VOLUME = "/System/Volumes/Data"
 # it over the network, which is slow and can time out.
 SF_DATALESS = 0x40000000
 ONLINE_ONLY = "online only, not on this disk (skipped)"
+NEEDS_ACCESS = "needs Full Disk Access (skipped)"
 
 
 class ScanCancelled(Exception):
@@ -176,6 +181,9 @@ def scan(root_path: str, options: Optional[ScanOptions] = None,
                         continue
                     if sub_path in skip_paths:
                         child.error = "skipped"
+                        continue
+                    if sub_path in options.needs_access:
+                        child.error = NEEDS_ACCESS
                         continue
                     if _online_only(est):
                         child.error = ONLINE_ONLY
