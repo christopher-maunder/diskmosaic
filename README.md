@@ -170,9 +170,9 @@ cd DiskMosaic-<version>-linux-x86_64
 ./install-linux.sh
 ```
 
-On an ARM64 machine (such as a Raspberry Pi 4 or 5 running a 64-bit system, or an ARM laptop or virtual machine), use the `linux-aarch64` download instead. Run `uname -m` to check: `x86_64` or `aarch64`.
+On an ARM64 machine (an ARM laptop, server or virtual machine), use the `linux-aarch64` download instead. Run `uname -m` to check: `x86_64` or `aarch64`.
 
-Or run it in place with `./DiskMosaic/DiskMosaic`. Both Linux builds are made on Ubuntu 22.04 and should run on any distribution from about 2022 onward. On a minimal system you may need `libxcb-cursor0` (Debian/Ubuntu) or `xcb-util-cursor` (Fedora).
+Or run it in place with `./DiskMosaic/DiskMosaic`. The x86_64 build is made on Ubuntu 22.04 and should run on any distribution from about 2022 onward. The ARM64 build needs a newer system (glibc 2.39 or later: Ubuntu 24.04, Debian 13, Fedora 40 or newer), because that's the oldest Qt publishes ARM64 Linux packages for. Raspberry Pi OS based on Debian 12 is too old for it; run DiskMosaic from source there. On a minimal system you may need `libxcb-cursor0` (Debian/Ubuntu) or `xcb-util-cursor` (Fedora).
 
 ## How it's built
 
