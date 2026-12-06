@@ -119,6 +119,8 @@ python3 -m venv .venv && source .venv/bin/activate
 bash packaging/build.sh
 ```
 
+The builds use the exact tool versions in `packaging/constraints.txt` (Qt for Python, PyInstaller), so every release is built the same way. To upgrade one, change it there in a `fix/` pull request and let CI build and test every platform.
+
 ### Signing (macOS)
 
 macOS remembers permissions such as Full Disk Access per app identity. `packaging/build.sh` signs the app with a self-made certificate so every build has the same identity. The certificate was made once with `packaging/make_signing_cert.sh`, which keeps it in `~/.diskmosaic-signing` (back that folder up) and stores it as the GitHub secrets `MACOS_SIGNING_P12` and `MACOS_SIGNING_PASSWORD` for CI. CI fails a macOS build that isn't signed with it. Without the certificate, a local build is signed ad-hoc and prints a warning.

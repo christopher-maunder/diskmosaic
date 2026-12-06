@@ -1,0 +1,13 @@
+# Exact versions used for tests and builds, so every release is built with the
+# same Qt and the same packager. Upgrade on purpose, in a fix/ pull request:
+# change a version here and let CI build and test all platforms.
+# (Running from source with requirements.txt alone still accepts newer versions.)
+PySide6==6.12.0
+PySide6-Essentials==6.12.0
+PySide6-Addons==6.12.0
+shiboken6==6.12.0
+PySide6-Pdf==6.12.0.140
+PySide6-WebEngine==6.12.0.140
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.10
+pillow==13.0.0
