@@ -107,14 +107,21 @@ bash packaging/build.sh
 
 ### Automatic builds on GitHub
 
-`.github/workflows/build.yml` runs the tests on every push and pull request, and builds the macOS (Apple silicon and Intel) and Linux apps on every push to `main`. You can download those from the run's Artifacts. To publish a release with all three attached:
+`.github/workflows/build.yml` runs the tests on every push and pull request, and builds the macOS (Apple silicon and Intel) and Linux apps on every push to `main`. You can download those from the run's Artifacts. Those builds keep the version number of the last release, so don't hand them out as a new version.
+
+### Making a release
+
+Every release gets a new version number. Make it with the release script, from an up-to-date `main` with nothing uncommitted:
 
 ```
-git tag v0.1.0
-git push origin v0.1.0
+bash packaging/release.sh 0.1.2
 ```
 
-The tag should match `__version__` in `diskmosaic/__init__.py`.
+The script refuses a version that isn't higher than the current one. It runs the tests, sets `__version__` in `diskmosaic/__init__.py`, commits "Release 0.1.2", tags `v0.1.2` and pushes. GitHub Actions then builds the three apps and attaches them to a GitHub release for that tag. CI fails the release if a tag doesn't match `__version__`, so a hand-made tag can't publish apps with the wrong version.
+
+`diskmosaic/__init__.py` is the only place the version lives. The app, the command line, `pyproject.toml`, the macOS app info and the download names all read it from there.
+
+Use the third number for fixes (0.1.1 → 0.1.2), the second for new features (0.1.2 → 0.2.0), and the first for big changes.
 
 ### Installing a build
 
@@ -123,8 +130,8 @@ The tag should match `__version__` in `diskmosaic/__init__.py`.
 **Linux:** unpack the archive and run the installer, which puts DiskMosaic in your home folder (no sudo) and adds it to the app menu:
 
 ```
-tar xzf DiskMosaic-0.1.0-linux-x86_64.tar.gz
-cd DiskMosaic-0.1.0-linux-x86_64
+tar xzf DiskMosaic-<version>-linux-x86_64.tar.gz
+cd DiskMosaic-<version>-linux-x86_64
 ./install-linux.sh
 ```
 
@@ -138,5 +145,5 @@ Or run it in place with `./DiskMosaic/DiskMosaic`. The Linux build is made on Ub
 - `diskmosaic/render.py`: paints the tile map with Qt.
 - `diskmosaic/actions.py`: open, reveal, trash and delete for macOS and Linux.
 - `diskmosaic/app.py`: the window.
-- `packaging/`: the build script, PyInstaller spec, icon and Linux installer.
+- `packaging/`: the build and release scripts, PyInstaller spec, icon and Linux installer.
 - `.github/workflows/build.yml`: tests, builds and releases on GitHub.
