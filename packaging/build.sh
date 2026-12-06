@@ -36,6 +36,7 @@ case "$(uname -s)" in
     mkdir -p "$STAGE"
     cp -R dist/DiskMosaic "$STAGE/DiskMosaic"
     cp packaging/diskmosaic.desktop packaging/install-linux.sh "$STAGE/"
+    cp LICENSE packaging/licenses/THIRD-PARTY-NOTICES.txt "$STAGE/"
     chmod +x "$STAGE/install-linux.sh"
     "$PY" -c "
 import os; os.environ['QT_QPA_PLATFORM']='offscreen'

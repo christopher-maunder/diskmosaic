@@ -166,5 +166,11 @@ Or run it in place with `./DiskMosaic/DiskMosaic`. The Linux build is made on Ub
 - `diskmosaic/actions.py`: open, reveal, trash and delete for macOS and Linux.
 - `diskmosaic/app.py`: the window.
 - `diskmosaic/macaccess.py`: the macOS Full Disk Access check and the list of protected folders.
-- `packaging/`: the build, signing and release scripts, PyInstaller spec, icon and Linux installer.
+- `packaging/`: the build, signing and release scripts, PyInstaller spec, icon, Linux installer and the third-party license texts.
 - `.github/workflows/build.yml`: tests, builds and releases on GitHub.
+
+## License
+
+DiskMosaic is released under the [MIT License](LICENSE).
+
+The ready-made apps also include Qt and Qt for Python (PySide6), used under the GNU LGPL v3, and Python, under the PSF License. Their license texts are in the app's `licenses` folder (inside `DiskMosaic.app/Contents/Resources` on macOS) and in [packaging/licenses](packaging/licenses), with details in [THIRD-PARTY-NOTICES.txt](packaging/licenses/THIRD-PARTY-NOTICES.txt).
