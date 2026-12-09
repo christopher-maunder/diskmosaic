@@ -176,6 +176,14 @@ GitHub looks at the pull requests merged into `main` since the last release and 
 
 The version lives only in the release tags. Nothing is committed to `main` for a release, and `packaging/versioning.py` works out every version and build number.
 
+### Weekly maintenance
+
+Once a week a scheduled Claude Code task runs the project skill in `.claude/skills/weekly-maintenance/`. It uses `packaging/maintenance.py` to check every package the builds install for known vulnerabilities (CVEs, from the OSV database that pip-audit also uses) and for newer versions. Updates within the current major version go in through a `fix/maintenance-…` pull request, and once CI passes on all four builds they're merged and released as a patch version (for example 0.2.0 → 0.2.1). New major versions, vulnerabilities that need one, GitHub Action upgrades and CI deprecation warnings are reported for a person instead. To check by hand:
+
+```
+python packaging/maintenance.py check
+```
+
 ### Installing a build
 
 **macOS with Homebrew:**
