@@ -8,3 +8,6 @@ dist/
 packaging/build/
 *.egg-info/
 diskmosaic/_build.py
+
+# Maintainer-only Claude Code skill: kept on the maintainer's machine, not in the repository
+.claude/skills/diskmosaic-weekly-maintenance/
