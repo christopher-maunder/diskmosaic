@@ -184,6 +184,8 @@ Once a week a scheduled Claude Code task runs the `diskmosaic-weekly-maintenance
 python packaging/maintenance.py check
 ```
 
+The skill is also published as a Claude plugin from this repository: in the Claude app, open **Plugins ▸ Add**, add the marketplace `christopher-maunder/diskmosaic`, and install **diskmosaic-maintenance**. It stays in step with the skill on `main`.
+
 ### Installing a build
 
 **macOS with Homebrew:**
