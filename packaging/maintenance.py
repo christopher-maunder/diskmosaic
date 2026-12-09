@@ -355,7 +355,6 @@ def notes(report: dict, date: str, upstream: str = "", testing: str = "") -> tup
     c += [upstream.strip()] if upstream.strip() else ["- See the changelogs linked in the pull request."]
     if testing.strip():
         c += ["", "Tested:", testing.strip()]
-    c += ["", "Co-Authored-By: Claude <noreply@anthropic.com>"]
     commit = "\n".join(c).replace("**", "") + "\n"
 
     # ---- pull request body (markdown)

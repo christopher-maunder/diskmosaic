@@ -178,13 +178,12 @@ The version lives only in the release tags. Nothing is committed to `main` for a
 
 ### Weekly maintenance
 
-Once a week a scheduled Claude Code task runs the `diskmosaic-weekly-maintenance` skill in `.claude/skills/diskmosaic-weekly-maintenance/`. It uses `packaging/maintenance.py` to check every package the builds install for known vulnerabilities (CVEs, from the OSV database that pip-audit also uses) and for newer versions. Updates within the current major version go in through a `fix/maintenance-…` pull request, and once CI passes on all four builds they're merged and released as a patch version (for example 0.2.0 → 0.2.1). New major versions, vulnerabilities that need one, GitHub Action upgrades and CI deprecation warnings are reported for a person instead. To check by hand:
+Once a week the maintainer's scheduled Claude Code task runs a maintenance routine (kept on the maintainer's machine, not in this repository). It uses `packaging/maintenance.py` to check every package the builds install for known vulnerabilities (CVEs, from the OSV database that pip-audit also uses) and for newer versions. Updates within the current major version go in through a `fix/maintenance-…` pull request, and once CI passes on all four builds they're merged and released as a patch version (for example 0.2.0 → 0.2.1). New major versions, vulnerabilities that need one, GitHub Action upgrades and CI deprecation warnings are reported for a person instead. To check by hand:
 
 ```
 python packaging/maintenance.py check
 ```
 
-The skill is also published as a Claude plugin from this repository: in the Claude app, open **Plugins ▸ Add**, add the marketplace `christopher-maunder/diskmosaic`, and install **diskmosaic-maintenance**. It stays in step with the skill on `main`.
 
 ### Installing a build
 
