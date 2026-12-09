@@ -1,0 +1,11 @@
+{
+  "name": "diskmosaic-maintenance",
+  "version": "1.0.0",
+  "description": "DiskMosaic's weekly maintenance skill: CVE checks, build tool updates through a pull request, and patch releases.",
+  "author": {"name": "christopher-maunder", "url": "https://github.com/christopher-maunder"},
+  "homepage": "https://github.com/christopher-maunder/diskmosaic",
+  "repository": "https://github.com/christopher-maunder/diskmosaic",
+  "license": "MIT",
+  "keywords": ["maintenance", "cve", "dependencies", "releases"],
+  "skills": "./.claude/skills/"
+}
