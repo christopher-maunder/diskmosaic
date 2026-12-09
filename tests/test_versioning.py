@@ -49,6 +49,28 @@ class VersioningTests(unittest.TestCase):
         self.assertGreater(Version(v), Version("0.1.2"))
         self.assertLess(Version(v), Version("0.1.3"))
 
+    def test_release_section_is_taken_from_pull_request_text(self):
+        body = ("Intro.\n\n## Release notes\n\n### Updated build tools\n\n| a | b |\n\n"
+                "### Security fixes\n\n- none\n\n## How this was tested\n\n- tests\n")
+        section = versioning.release_section(body)
+        self.assertTrue(section.startswith("### Updated build tools"))
+        self.assertIn("### Security fixes", section)
+        self.assertNotIn("How this was tested", section)
+        self.assertEqual(versioning.release_section("No notes here."), "")
+        self.assertEqual(versioning.release_section(None), "")
+
+    def test_release_notes_group_by_kind_and_include_sections(self):
+        prs = [
+            {"number": 3, "title": "Weekly maintenance", "headRefName": "fix/maintenance-2026-12-14",
+             "url": "u3", "body": "## Release notes\n\n- PySide6 6.12.0 -> 6.12.1\n"},
+            {"number": 2, "title": "Add dark mode", "headRefName": "feature/dark-mode", "url": "u2", "body": ""},
+        ]
+        notes = versioning.release_notes("0.3.0", "20261214.090700", prs, (0, 2, 1))
+        self.assertTrue(notes.startswith("DiskMosaic 0.3.0 · build 20261214.090700"))
+        self.assertLess(notes.index("## New features and changes"), notes.index("## Fixes"))
+        self.assertIn("## Weekly maintenance ([#3](u3))\n\n- PySide6 6.12.0 -> 6.12.1", notes)
+        self.assertIn("compare/v0.2.1...v0.3.0", notes)
+
 
 if __name__ == "__main__":
     unittest.main()
