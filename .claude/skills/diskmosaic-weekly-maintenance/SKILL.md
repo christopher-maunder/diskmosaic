@@ -1,5 +1,5 @@
 ---
-name: weekly-maintenance
+name: diskmosaic-weekly-maintenance
 description: DiskMosaic's weekly maintenance. Checks every package the builds install for known vulnerabilities (CVEs) and newer versions, updates the pinned build tools within their current major versions through a fix/ pull request, waits for CI on all four platforms, merges, and publishes a patch release (0.0.1 bump). Reports anything that needs a person (new major versions, unfixed CVEs, GitHub Action upgrades, CI deprecation warnings). Use for "run maintenance", "check for CVEs", "update dependencies", "are our packages outdated", or the weekly scheduled run.
 ---
 
