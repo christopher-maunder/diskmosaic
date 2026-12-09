@@ -40,7 +40,13 @@ def main(argv=None) -> int:
     ap.add_argument("--allocated", action="store_true", help=argparse.SUPPRESS)  # the default now; kept for old scripts
     ap.add_argument("--cross-filesystems", action="store_true", help="also scan other mounted filesystems")
     ap.add_argument("--version", action="version", version=f"%(prog)s {version_label()}")
+    ap.add_argument("--self-test", action="store_true",
+                    help="check the window works, without a screen (used by CI)")
     args = ap.parse_args(argv)
+
+    if args.self_test:
+        from .selftest import main as selftest_main
+        return selftest_main()
 
     if args.summary or args.render:
         if not args.folder:

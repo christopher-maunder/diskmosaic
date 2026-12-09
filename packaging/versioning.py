@@ -135,21 +135,69 @@ def stamp(release: Optional[str] = None, now: Optional[_dt.datetime] = None) -> 
     return info
 
 
-def merged_branches_since(last: Optional[Version]) -> List[Tuple[int, str]]:
-    """(PR number, branch) for pull requests merged into main since the last release."""
-    since = _git("log", "-1", "--format=%cI", "v" + fmt(last)) if last else ""
+def merged_prs_since(last: Optional[Version]) -> List[dict]:
+    """Pull requests merged into main since the last release, oldest first."""
     out = subprocess.run(
         ["gh", "pr", "list", "--base", "main", "--state", "merged", "--limit", "1000",
-         "--json", "number,headRefName,mergedAt"],
+         "--json", "number,title,body,headRefName,mergedAt,url,author,mergeCommit"],
         cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    prs = json.loads(out or "[]")
-    since_dt = _dt.datetime.fromisoformat(since) if since else None
+    tag = "v" + fmt(last) if last else ""
     result = []
+    for pr in json.loads(out or "[]"):
+        if tag and _released(pr, tag):
+            continue
+        result.append(pr)
+    return sorted(result, key=lambda pr: pr["number"])
+
+
+def _released(pr: dict, tag: str) -> bool:
+    """True if the pull request's merge commit is already in the release `tag`."""
+    oid = (pr.get("mergeCommit") or {}).get("oid")
+    if oid:
+        r = subprocess.run(["git", "merge-base", "--is-ancestor", oid, tag], cwd=ROOT,
+                           capture_output=True)
+        if r.returncode in (0, 1):            # 0: in the release, 1: not in it
+            return r.returncode == 0
+    # Commit not available locally: fall back to comparing times.
+    since = _git("log", "-1", "--format=%cI", tag)
+    merged = _dt.datetime.fromisoformat(pr["mergedAt"].replace("Z", "+00:00"))
+    return bool(since) and merged <= _dt.datetime.fromisoformat(since)
+
+
+def merged_branches_since(last: Optional[Version]) -> List[Tuple[int, str]]:
+    """(PR number, branch) for pull requests merged into main since the last release."""
+    return [(pr["number"], pr["headRefName"]) for pr in merged_prs_since(last)]
+
+
+def release_section(body: str) -> str:
+    """The "## Release notes" section of a pull request description, if it has one."""
+    m = re.search(r"^## Release notes[ \t]*\n(.*?)(?=^## |\Z)", body or "", re.S | re.M)
+    return m.group(1).strip() if m else ""
+
+
+KIND_TITLES = {"major": "Major changes", "feature": "New features and changes", "fix": "Fixes"}
+
+
+def release_notes(version: str, build: str, prs: List[dict], previous: Optional[Version],
+                  repo: str = "christopher-maunder/diskmosaic") -> str:
+    """Markdown release notes from the pull requests going into a release."""
+    out = [f"DiskMosaic {version} · build {build}", ""]
+    for kind in ("major", "feature", "fix"):
+        items = [pr for pr in prs if branch_kind(pr["headRefName"]) == kind]
+        if items:
+            out += [f"## {KIND_TITLES[kind]}", ""]
+            out += [f"- {pr['title']} ([#{pr['number']}]({pr['url']}))" for pr in items]
+            out.append("")
+    other = [pr for pr in prs if not branch_kind(pr["headRefName"])]
+    if other:
+        out += ["## Other changes", ""] + [f"- {pr['title']} ([#{pr['number']}]({pr['url']}))" for pr in other] + [""]
     for pr in prs:
-        merged = _dt.datetime.fromisoformat(pr["mergedAt"].replace("Z", "+00:00"))
-        if since_dt is None or merged > since_dt:
-            result.append((pr["number"], pr["headRefName"]))
-    return sorted(result)
+        section = release_section(pr.get("body", ""))
+        if section:
+            out += [f"## {pr['title']} ([#{pr['number']}]({pr['url']}))", "", section, ""]
+    if previous:
+        out.append(f"**Full changelog**: https://github.com/{repo}/compare/v{fmt(previous)}...v{version}")
+    return "\n".join(out).rstrip() + "\n"
 
 
 def next_release(forced: Optional[str] = None) -> Tuple[str, str]:
@@ -176,6 +224,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     n = sub.add_parser("next-release")
     n.add_argument("--bump", choices=KINDS)
     sub.add_parser("build-number")
+    rn = sub.add_parser("release-notes")
+    rn.add_argument("--version", required=True)
+    rn.add_argument("--build", required=True)
     c = sub.add_parser("check-branch")
     c.add_argument("branch")
     args = ap.parse_args(argv)
@@ -187,6 +238,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         version, why = next_release(args.bump)
         print(why, file=sys.stderr)
         print(version)
+    elif args.cmd == "release-notes":
+        last = latest_release(t for t in _git("tag", "--list", "v*").split() if t != "v" + args.version)
+        print(release_notes(args.version, args.build, merged_prs_since(last), last), end="")
     elif args.cmd == "build-number":
         print(build_number())
     elif args.cmd == "check-branch":

@@ -155,6 +155,9 @@ jobs:
             || { echo "::error::The app doesn't report this run's build number"; exit 1; }
           "$BIN" --summary --top 3 .
           "$BIN" --render smoke.png .
+          # Drive the real window offscreen: scan, tree, file types, tile map,
+          # click, zoom, delete (see diskmosaic/selftest.py).
+          "$BIN" --self-test
           # Still within the README's "System requirements" (glibc / macOS version)?
           if [ "$RUNNER_OS" = "macOS" ]; then
             python packaging/check_requirements.py dist/DiskMosaic.app
@@ -175,18 +178,30 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: read
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0          # tags, to find the pull requests since the last release
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
-      - name: Publish the release
+      - name: Write the release notes
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.plan.outputs.release_version }}
           BUILD: ${{ needs.plan.outputs.build }}
+        # Lists the pull requests in this release by kind, and copies in each one's
+        # "## Release notes" section (maintenance updates: packages, CVEs, bug fixes).
+        run: |
+          python3 packaging/versioning.py release-notes --version "$VERSION" --build "$BUILD" > release-notes.md
+          cat release-notes.md
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.release_version }}
         run: |
           ls -la artifacts
           gh release create "v$VERSION" artifacts/* --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "DiskMosaic $VERSION" --generate-notes \
-            --notes "Build $BUILD"
+            --target "$GITHUB_SHA" --title "DiskMosaic $VERSION" --notes-file release-notes.md
