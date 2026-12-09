@@ -57,7 +57,7 @@ Full Disk Access stays on when you update DiskMosaic, because every build is sig
 
 ## Run it
 
-The easiest way is a ready-made build for macOS or Linux (see Installing a build below). To run from source instead, you need Python 3.9 or newer. Everything else comes from `pip`.
+The easiest way is a ready-made build for macOS or Linux (see Installing a build below). On a Mac with Homebrew: `brew install --cask christopher-maunder/tap/diskmosaic`. To run from source instead, you need Python 3.9 or newer. Everything else comes from `pip`.
 
 ### macOS
 
@@ -178,7 +178,15 @@ The version lives only in the release tags. Nothing is committed to `main` for a
 
 ### Installing a build
 
-**macOS:** open the `.dmg` and drag DiskMosaic to Applications. The app isn't signed with an Apple Developer ID, so the first time macOS will refuse to open it. Go to System Settings ▸ Privacy & Security and click **Open Anyway**, or run `xattr -dr com.apple.quarantine /Applications/DiskMosaic.app`. To scan protected folders, add DiskMosaic under **Full Disk Access** in the same settings page.
+**macOS with Homebrew:**
+
+```
+brew install --cask christopher-maunder/tap/diskmosaic
+```
+
+Update with `brew upgrade --cask diskmosaic`. The [tap](https://github.com/christopher-maunder/homebrew-tap) picks up each new release automatically within a few hours.
+
+**macOS without Homebrew:** open the `.dmg` and drag DiskMosaic to Applications. The app isn't signed with an Apple Developer ID, so the first time macOS will refuse to open it. Go to System Settings ▸ Privacy & Security and click **Open Anyway**, or run `xattr -dr com.apple.quarantine /Applications/DiskMosaic.app`. To scan protected folders, add DiskMosaic under **Full Disk Access** in the same settings page.
 
 **Linux:** unpack the archive and run the installer, which puts DiskMosaic in your home folder (no sudo) and adds it to the app menu:
 
