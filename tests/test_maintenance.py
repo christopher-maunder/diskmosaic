@@ -50,6 +50,14 @@ class MaintenanceTests(unittest.TestCase):
         self.assertEqual(maintenance.major_of("pyside6-pdf", "6.12.0.140", pins), 6)
         self.assertEqual(maintenance.major_of("pillow", "13.0.0", pins), 13)
 
+    def test_commit_message_does_not_credit_claude(self):
+        report = {"updates": [{"package": "pyside6", "from": "6.12.0", "to": "6.12.1"}],
+                  "vulnerabilities": [], "majors_available": [], "actions": [],
+                  "ci_warnings": [], "changelogs": []}
+        commit, body = maintenance.notes(report, "2026-12-14", "- fix", "- tested")
+        self.assertNotIn("co-authored-by", commit.lower())
+        self.assertIn("pyside6 6.12.0 -> 6.12.1", commit)
+
 
 if __name__ == "__main__":
     unittest.main()
